@@ -1,0 +1,629 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>STRATEGEO Decision Intelligence</title>
+<meta name="claude:search" content="Application d'aide à la décision pour dirigeants. On formule une décision envisagée, l'IA construit les options, les critères pondérés, les avantages et inconvénients, les conséquences directes et indirectes, puis une recommandation argumentée. Interface claire et aérée, graphiques radar, jauge de confiance, matrice des risques. Installable sur ordinateur et mobile, dossiers consultables hors ligne.">
+<meta name="theme-color" content="#0b0b0c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="STRATEGEO DI">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap">
+<style>
+/* VOICE: salle de décision d'un comité de direction, calme, net, aéré
+   IDEA: le dossier de décision qui se déplie, du verdict vers le détail
+   PICTURE: le tableau de bord du verdict, jauge de confiance et classement pondéré
+   COLOUR and TYPE: blanc franc, encre profonde, bandeau noir du logo, bleu électrique pour l'action, graphiques multicolores; Sora + Plus Jakarta Sans
+   LAYOUT: rail vertical à gauche sur ordinateur, barre d'onglets en bas sur mobile */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d0f15);--soft:light-dark(#f4f5f8,#161923);--line:light-dark(#e4e6ec,#262a36);--ink:light-dark(#121521,#eceef4);--mute:light-dark(#5d6375,#9aa1b4);--act:#3d5afe;--actk:light-dark(#2f49e0,#7d93ff);--pos:#0fa98f;--neg:#ef5b3d;--gold:#c9a54a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:120px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Sora,system-ui,sans-serif;line-height:1.12;text-wrap:balance;margin:0}
+button,textarea,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--act);outline-offset:2px;border-radius:6px}
+.fig{position:relative}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{position:sticky;top:0;z-index:30;background:#0b0b0c;color:#f3f1ea;display:flex;align-items:center;gap:14px;padding:calc(8px + env(safe-area-inset-top)) max(16px,3vw) 8px}
+.top img{width:46px;height:46px;border-radius:10px;display:block}
+.brand{font-family:Sora,sans-serif;font-weight:600;font-size:15px;letter-spacing:.02em;line-height:1.2}
+.brand small{display:block;font:500 12px/1.3 "Plus Jakarta Sans",sans-serif;color:#a9a597;letter-spacing:0}
+.top .sp{flex:1}
+.netdot{font-size:13px;color:#cfccc2;display:flex;align-items:center;gap:7px;white-space:nowrap}
+.netdot i{width:8px;height:8px;border-radius:50%;background:#2fd39a}
+.netdot.off i{background:#ef5b3d}
+@media(max-width:520px){.brand{font-size:13px}.netdot span{display:none}}
+</style>
+<header class="top">
+  <img src="logo.png" alt="Logo STRATEGEO" width="46" height="46">
+  <div class="brand">STRATEGEO DECISION INTELLIGENCE<small>Assistant d'aide à la décision pour dirigeants</small></div>
+  <div class="sp"></div>
+  <div class="netdot" id="net"><i></i><span>En ligne</span></div>
+</header>
+
+<style>
+.shell{display:grid;grid-template-columns:88px minmax(0,1fr);min-height:calc(100vh - 62px)}
+.rail{position:sticky;top:62px;height:calc(100vh - 62px);border-right:1px solid var(--line);display:flex;flex-direction:column;gap:6px;padding:18px 10px;background:var(--bg)}
+.rail button{border:0;background:none;border-radius:14px;padding:10px 4px;display:flex;flex-direction:column;align-items:center;gap:5px;font-size:12px;font-weight:600;color:var(--mute);min-height:60px}
+.rail button svg{width:24px;height:24px}
+.rail button[aria-current=page]{background:var(--soft);color:var(--actk)}
+.rail button:hover{color:var(--ink)}
+main{padding:clamp(20px,3.5vw,48px) max(4vw,16px) 40px;max-width:1240px;width:100%}
+.view{display:none}.view.on{display:block;animation:fade .35s ease}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@media(max-width:760px){
+ .shell{grid-template-columns:1fr}
+ .rail{position:fixed;top:auto;bottom:0;left:0;right:0;height:auto;flex-direction:row;justify-content:space-around;border-right:0;border-top:1px solid var(--line);padding:6px 6px calc(6px + env(safe-area-inset-bottom));z-index:40}
+ .rail button{flex:1}
+ main{padding-bottom:110px}
+}
+.btn{border:0;border-radius:12px;padding:13px 20px;min-height:48px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:9px;background:var(--act);color:#fff;transition:transform .15s,background .15s}
+.btn:hover{background:#2f49e0}.btn:active{transform:scale(.98)}
+.btn.ghost{background:var(--soft);color:var(--ink)}
+.btn.ghost:hover{background:var(--line)}
+.btn[disabled]{opacity:.55;cursor:wait}
+.btn svg{width:19px;height:19px}
+.small{font-size:13px;color:var(--mute)}
+.card{background:var(--bg);border:1px solid var(--line);border-radius:20px;padding:clamp(18px,2.4vw,28px)}
+.tag{display:inline-block;font-size:12.5px;font-weight:600;padding:4px 10px;border-radius:999px;background:var(--soft);color:var(--mute)}
+</style>
+<div class="shell">
+<nav class="rail" aria-label="Navigation">
+  <button data-go="accueil"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 11 12 4l9 7v9h-6v-6H9v6H3z"/></svg>Accueil</button>
+  <button data-go="analyse"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8.5"/><path d="M12 12 17 7M12 3.5V6M20.5 12H18"/></svg>Analyse</button>
+  <button data-go="dossiers"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 6.5h7l2 2h9V19H3z"/></svg>Dossiers</button>
+  <button data-go="reglages"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M5.5 18.5l2.1-2.1M16.4 7.6l2.1-2.1"/></svg>Réglages</button>
+</nav>
+<main>
+
+<!-- ACCUEIL -->
+<style>
+.hero{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:clamp(24px,4vw,56px);align-items:center}
+.hero h1{font-size:clamp(32px,4.4vw,50px);font-weight:700;letter-spacing:-.02em}
+.hero p.lead{font-size:17.5px;color:var(--mute);max-width:52ch;margin:18px 0 28px}
+.hero .acts{display:flex;flex-wrap:wrap;gap:12px}
+.heropic{background:var(--soft);border-radius:28px;padding:18px;aspect-ratio:1.08;position:relative;overflow:hidden}
+.heropic svg{width:100%;height:100%;display:block}
+.funcs{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin-top:clamp(36px,5vw,64px)}
+.funcs div{padding:20px;border-radius:18px;background:var(--soft)}
+.funcs b{display:flex;align-items:center;gap:10px;font-family:Sora,sans-serif;font-weight:600;font-size:16px;margin-bottom:6px}
+.funcs b i{width:12px;height:12px;border-radius:4px;flex:none}
+.funcs span{font-size:14.5px;color:var(--mute)}
+.inst{margin-top:clamp(36px,5vw,64px);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:28px;align-items:start}
+.inst h2{font-size:28px}
+.inst ol{margin:0;padding:0;list-style:none;display:grid;gap:12px}
+.inst li{border:1px solid var(--line);border-radius:16px;padding:16px 18px}
+.inst li b{display:block;margin-bottom:2px}
+.inst li span{color:var(--mute);font-size:14.5px}
+@media(max-width:860px){.hero,.inst{grid-template-columns:1fr}.heropic{max-width:520px}}
+</style>
+<section class="view" id="v-accueil">
+  <div class="hero">
+    <div>
+      <span class="tag">Aide à la décision stratégique</span>
+      <h1 style="margin-top:14px">Une décision à prendre ? Posez-la, l'analyse suit.</h1>
+      <p class="lead">Vous formulez la décision envisagée et son contexte en quelques lignes. L'assistant construit les options, pondère les critères, pèse avantages et inconvénients, projette les conséquences et vous propose une recommandation argumentée.</p>
+      <div class="acts">
+        <button class="btn" id="dl1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0-5-5m5 5 5-5M4 20h16"/></svg>Télécharger l'application</button>
+        <button class="btn ghost" data-go="analyse">Commencer une analyse</button>
+      </div>
+      <p class="small" id="dlnote" style="margin-top:14px">Fonctionne sur ordinateur, tablette et téléphone. Vos dossiers restent consultables hors connexion.</p>
+    </div>
+    <div class="heropic" aria-hidden="true">
+      <svg viewBox="0 0 400 370">
+        <defs><linearGradient id="hg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3d5afe" stop-opacity=".9"/><stop offset="1" stop-color="#3d5afe" stop-opacity=".55"/></linearGradient></defs>
+        <g transform="translate(150 175)">
+          <g fill="none" stroke="currentColor" stroke-opacity=".14">
+            <polygon points="0,-120 104,-60 104,60 0,120 -104,60 -104,-60"/>
+            <polygon points="0,-80 69,-40 69,40 0,80 -69,40 -69,-40"/>
+            <polygon points="0,-40 35,-20 35,20 0,40 -35,20 -35,-20"/>
+            <path d="M0-120V120M-104-60 104 60M104-60-104 60"/>
+          </g>
+          <polygon points="0,-96 62,-36 90,52 0,72 -42,24 -80,-46" fill="#ff6b4a" fill-opacity=".22" stroke="#ff6b4a" stroke-width="2"/>
+          <polygon points="0,-60 92,-53 52,30 0,108 -88,51 -50,-29" fill="#10b3a3" fill-opacity=".22" stroke="#10b3a3" stroke-width="2"/>
+          <polygon points="0,-108 80,-46 66,38 0,84 -96,55 -92,-53" fill="url(#hg)" fill-opacity=".3" stroke="#3d5afe" stroke-width="2.5"/>
+        </g>
+        <g transform="translate(248 228)">
+          <rect width="140" height="124" rx="18" fill="var(--bg)" stroke="var(--line)"/>
+          <path d="M28 88a42 42 0 0 1 84 0" fill="none" stroke="var(--line)" stroke-width="11" stroke-linecap="round"/>
+          <path d="M28 88a42 42 0 0 1 74-27" fill="none" stroke="#3d5afe" stroke-width="11" stroke-linecap="round"/>
+          <text x="70" y="86" text-anchor="middle" font-family="Sora" font-weight="700" font-size="22" fill="currentColor">72</text>
+          <text x="70" y="110" text-anchor="middle" font-size="11" fill="currentColor" fill-opacity=".6">confiance</text>
+          <text x="18" y="26" font-size="11.5" font-weight="600" fill="currentColor">Option recommandée</text>
+        </g>
+        <g transform="translate(22 300)" font-size="11.5" fill="currentColor">
+          <rect width="200" height="52" rx="14" fill="var(--bg)" stroke="var(--line)"/>
+          <rect x="14" y="14" width="140" height="7" rx="3.5" fill="#3d5afe"/><rect x="14" y="31" width="104" height="7" rx="3.5" fill="#10b3a3"/>
+          <text x="162" y="22">71</text><text x="126" y="39">64</text>
+        </g>
+      </svg>
+    </div>
+  </div>
+  <div class="funcs">
+    <div><b><i style="background:#3d5afe"></i>Analyse du contexte</b><span>Enjeux, contraintes, parties prenantes et hypothèses à vérifier.</span></div>
+    <div><b><i style="background:#10b3a3"></i>Comparaison des options</b><span>Plusieurs scénarios notés sur des critères pondérés.</span></div>
+    <div><b><i style="background:#ff6b4a"></i>Avantages et inconvénients</b><span>Pour chaque option, ce qu'elle apporte et ce qu'elle coûte.</span></div>
+    <div><b><i style="background:#a259ff"></i>Conséquences</b><span>Effets directs et indirects, à court, moyen et long terme.</span></div>
+    <div><b><i style="background:#f2b51d"></i>Recommandation</b><span>Une option, ses conditions de réussite, un plan d'action et un plan B.</span></div>
+  </div>
+  <div class="inst">
+    <div><h2>Installer l'application</h2><p class="small" style="font-size:15px;margin-top:10px">Une fois installée, elle s'ouvre comme une application, dans sa propre fenêtre, avec son icône. L'analyse demande une connexion. La consultation des dossiers enregistrés fonctionne sans réseau.</p></div>
+    <ol>
+      <li><b>Ordinateur (Chrome ou Edge)</b><span>Bouton « Télécharger l'application », ou icône d'installation à droite de la barre d'adresse.</span></li>
+      <li><b>Android (Chrome)</b><span>Bouton « Télécharger l'application », ou menu ⋮ puis « Installer l'application ».</span></li>
+      <li><b>iPhone et iPad (Safari)</b><span>Bouton Partager, puis « Sur l'écran d'accueil ».</span></li>
+    </ol>
+  </div>
+</section>
+
+<!-- ANALYSE -->
+<style>
+.composer{background:var(--soft);border-radius:24px;padding:clamp(18px,2.6vw,30px)}
+.composer h1{font-size:clamp(26px,3vw,36px);font-weight:700;letter-spacing:-.015em}
+.composer p{margin:8px 0 18px;color:var(--mute)}
+.composer textarea{width:100%;min-height:150px;resize:vertical;border:1px solid var(--line);border-radius:16px;padding:16px 18px;background:var(--bg);font-size:16.5px;line-height:1.55}
+.composer textarea:focus{outline:none;border-color:var(--act);box-shadow:0 0 0 4px color-mix(in srgb,var(--act) 18%,transparent)}
+.crow{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-top:14px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:8px 14px;font-size:13.5px;min-height:40px}
+.chips button:hover{border-color:var(--act);color:var(--actk)}
+.err{margin-top:14px;padding:14px 16px;border-radius:14px;background:color-mix(in srgb,var(--neg) 12%,var(--bg));color:var(--ink);display:none}
+.wait{display:none;margin-top:22px;padding:22px;border-radius:20px;border:1px solid var(--line)}
+.wait.on{display:block}
+.wait .bar{height:6px;border-radius:3px;background:var(--line);overflow:hidden;margin:14px 0}
+.wait .bar i{display:block;height:100%;width:30%;border-radius:3px;background:linear-gradient(90deg,#3d5afe,#10b3a3,#ff6b4a);animation:slide 1.6s ease-in-out infinite}
+@keyframes slide{0%{transform:translateX(-100%)}100%{transform:translateX(340%)}}
+.wait ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px 18px;font-size:14px;color:var(--mute)}
+.wait li.cur{color:var(--ink);font-weight:600}
+</style>
+<section class="view" id="v-analyse">
+  <div class="composer">
+    <h1>Quelle décision envisagez-vous ?</h1>
+    <p>Décrivez la décision, ce qui la motive et le contexte qui l'entoure : délais, budget, acteurs, contraintes. Plus le contexte est précis, plus l'analyse sera juste.</p>
+    <label for="q" class="small" style="display:block;margin-bottom:6px">Décision envisagée et contexte</label>
+    <textarea id="q" placeholder="Exemple : nous envisageons d'ouvrir une filiale au Ghana d'ici dix-huit mois. Budget disponible 400 millions FCFA, équipe de direction réduite, deux clients déjà actifs à Accra..."></textarea>
+    <div class="crow">
+      <div class="chips" id="chips"></div>
+      <button class="btn" id="go"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12h14m0 0-6-6m6 6-6 6"/></svg>Interroger l'IA</button>
+    </div>
+    <div class="err" id="err" role="alert"></div>
+  </div>
+  <div class="wait" id="wait" aria-live="polite">
+    <b>Analyse en cours</b> <span class="small" id="elapsed">0 s</span>
+    <div class="bar"><i></i></div>
+    <ul id="stages"><li>Contexte</li><li>Options</li><li>Critères</li><li>Avantages et inconvénients</li><li>Conséquences</li><li>Recommandation</li></ul>
+    <p class="small" style="margin:12px 0 0">Comptez une à deux minutes. Vous pouvez rester sur cet écran.</p>
+  </div>
+  <div id="result"></div>
+</section>
+
+<!-- DOSSIERS -->
+<style>
+.dlist{display:grid;gap:12px;margin-top:22px}
+.ditem{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px;align-items:center;border:1px solid var(--line);border-radius:18px;padding:16px 18px}
+.ditem h3{font-size:17px;font-weight:600}
+.ditem p{margin:4px 0 0;font-size:13.5px;color:var(--mute)}
+.ditem .a{display:flex;gap:8px}
+.ditem .a button{border:1px solid var(--line);background:var(--bg);border-radius:10px;min-height:44px;padding:0 14px;font-weight:600;font-size:14px}
+.ditem .a button.del{color:var(--neg)}
+.empty{padding:40px 20px;text-align:center;color:var(--mute);border:1px dashed var(--line);border-radius:18px}
+</style>
+<section class="view" id="v-dossiers">
+  <h1 style="font-size:clamp(28px,3.2vw,38px)">Dossiers enregistrés</h1>
+  <p class="small" style="font-size:15px;margin-top:8px">Chaque analyse est conservée sur cet appareil et reste consultable hors connexion.</p>
+  <div class="dlist" id="dlist"></div>
+</section>
+
+<!-- REGLAGES -->
+<style>
+.set{display:grid;gap:16px;margin-top:22px;max-width:760px}
+.set label{display:block;font-weight:600;margin-bottom:6px}
+.set input,.set select{width:100%;min-height:48px;border:1px solid var(--line);border-radius:12px;padding:0 14px;background:var(--bg);font-size:16px}
+.engine{display:flex;align-items:center;gap:12px}
+.engine i{width:12px;height:12px;border-radius:50%;background:var(--pos);flex:none}
+</style>
+<section class="view" id="v-reglages">
+  <h1 style="font-size:clamp(28px,3.2vw,38px)">Réglages</h1>
+  <div class="set">
+    <div class="card"><div class="engine"><i id="engdot"></i><div><b id="engname">Moteur d'analyse</b><div class="small" id="engdesc"></div></div></div></div>
+    <div class="card" id="keycard">
+      <label for="key">Clé API Anthropic</label>
+      <input id="key" type="password" autocomplete="off" placeholder="sk-ant-...">
+      <p class="small">Nécessaire quand l'application est installée hors de Claude. La clé reste sur cet appareil, elle n'est envoyée qu'à l'API d'Anthropic. Sur un poste partagé, préférez la retirer après usage.</p>
+      <label for="model" style="margin-top:12px">Modèle</label>
+      <select id="model"><option value="claude-opus-5-5">Claude Opus 5.5 (analyse la plus fine)</option><option value="claude-sonnet-5-5">Claude Sonnet 5.5 (plus rapide)</option></select>
+      <div style="display:flex;gap:10px;margin-top:14px;flex-wrap:wrap"><button class="btn" id="savekey">Enregistrer</button><button class="btn ghost" id="delkey">Retirer la clé</button></div>
+      <p class="small" id="keymsg" aria-live="polite"></p>
+    </div>
+    <div class="card"><b>À propos</b><p class="small" style="font-size:14.5px">STRATEGEO Decision Intelligence produit une analyse d'aide à la décision. Elle éclaire le choix, elle ne le remplace pas. Les faits récents cités par l'IA doivent être vérifiés avant tout usage officiel, et la décision finale reste celle du dirigeant.</p><button class="btn ghost" id="clearall" style="margin-top:6px">Effacer tous les dossiers</button></div>
+  </div>
+</section>
+
+<!-- RESULT STYLES -->
+<style>
+.rhead{margin-top:34px;display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between}
+.rhead h2{font-size:clamp(24px,2.8vw,34px);font-weight:700;letter-spacing:-.01em;flex:1 1 420px}
+.rhead .ra{display:flex;gap:8px;flex-wrap:wrap}
+.rhead .ra button{border:1px solid var(--line);background:var(--bg);border-radius:10px;min-height:44px;padding:0 14px;font-weight:600;font-size:14px}
+.reform{color:var(--mute);margin:10px 0 0;max-width:80ch}
+.verdict{margin-top:22px;display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:18px}
+.vmain{background:#0b0b0c;color:#f4f3ee;border-radius:24px;padding:clamp(20px,2.6vw,32px);display:grid;grid-template-columns:auto minmax(0,1fr);gap:22px;align-items:center}
+.vmain .fig{width:170px;height:118px}
+.vmain h3{font-size:22px;font-weight:700;margin:6px 0 8px}
+.vmain p{margin:0;color:#c9c7bf;font-size:15px}
+.vmain .k{font-size:12.5px;color:var(--gold);font-weight:600}
+.rank{display:grid;gap:14px}
+.rank .row{display:grid;grid-template-columns:minmax(0,1fr) 52px;gap:4px 12px;align-items:center}
+.rank .nm{font-weight:600;font-size:14.5px;grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center}
+.rank .nm i{width:10px;height:10px;border-radius:3px;flex:none}
+.rank .tr{height:12px;background:var(--soft);border-radius:6px;overflow:hidden}
+.rank .tr b{display:block;height:100%;border-radius:6px;transition:width .8s cubic-bezier(.2,.8,.2,1)}
+.rank .v{font-family:Sora,sans-serif;font-weight:700;text-align:right;white-space:nowrap}
+.feas{display:flex;gap:10px;align-items:center;margin-top:16px;flex-wrap:wrap}
+.pill{font-size:13px;font-weight:600;padding:5px 12px;border-radius:999px}
+@media(max-width:900px){.verdict{grid-template-columns:1fr}}
+@media(max-width:480px){.vmain{grid-template-columns:1fr}.vmain .fig{margin:0 auto}}
+.tabs{position:sticky;top:62px;z-index:20;background:var(--bg);margin-top:30px;display:flex;gap:6px;overflow-x:auto;padding:10px 0;border-bottom:1px solid var(--line);scrollbar-width:none}
+.tabs button{flex:none;border:0;background:none;border-radius:10px;padding:10px 14px;min-height:44px;font-weight:600;font-size:14.5px;color:var(--mute);white-space:nowrap}
+.tabs button[aria-selected=true]{background:var(--ink);color:var(--bg)}
+.pane{display:none;padding-top:26px}.pane.on{display:block;animation:fade .3s ease}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+@media(max-width:860px){.g2{grid-template-columns:1fr}}
+.card h4{font-family:Sora,sans-serif;font-size:16.5px;font-weight:600;margin:0 0 12px}
+.card ul{margin:0;padding-left:18px}.card li{margin:6px 0}
+.legend{display:flex;flex-wrap:wrap;gap:8px 16px;font-size:13.5px;margin-top:10px}
+.legend span{display:flex;align-items:center;gap:6px}.legend i{width:10px;height:10px;border-radius:3px}
+.heat{width:100%;border-collapse:separate;border-spacing:4px;font-size:14px}
+.heat th{text-align:left;font-weight:600;padding:6px 8px;font-size:13px;color:var(--mute)}
+.heat td{padding:10px 8px;border-radius:8px;text-align:center;font-weight:600;white-space:nowrap}
+.heat td.c{text-align:left;font-weight:500;background:none;white-space:normal}
+.wrow{display:grid;grid-template-columns:minmax(0,1fr) 120px 28px;gap:12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:14.5px}
+.wrow:last-child{border:0}
+.wrow .tr{height:8px;background:var(--soft);border-radius:4px;overflow:hidden}.wrow .tr b{display:block;height:100%;background:var(--ink);border-radius:4px}
+.wrow small{display:block;color:var(--mute);font-size:13px}
+.ocols{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px}
+.ocol{border:1px solid var(--line);border-radius:20px;padding:20px;border-top:5px solid}
+.ocol h4{margin-bottom:4px}
+.ocol .meta{font-size:13px;color:var(--mute);margin-bottom:12px}
+.pc{list-style:none;padding:0!important;margin:0}
+.pc li{padding-left:24px;position:relative;font-size:14.5px}
+.pc li::before{content:"";position:absolute;left:0;top:.45em;width:12px;height:12px;border-radius:50%}
+.pc.p li::before{background:var(--pos)}.pc.n li::before{background:var(--neg)}
+.dv{display:grid;gap:10px}
+.dv .row{display:grid;grid-template-columns:minmax(0,1fr) 110px minmax(0,1fr);gap:10px;align-items:center;font-size:13.5px}
+.dv .l{display:flex;justify-content:flex-end}.dv .l b,.dv .r b{height:14px;border-radius:4px;display:block}
+.dv .l b{background:var(--neg)}.dv .r b{background:var(--pos)}
+.dv .c{text-align:center;font-weight:600}
+.cq{width:100%;border-collapse:separate;border-spacing:6px}
+.cq th{font-size:13px;color:var(--mute);text-align:left;font-weight:600;padding:4px}
+.cq td{vertical-align:top;padding:4px}
+.cq td.on{font-weight:600;font-size:14px;width:150px}
+.chip{display:block;font-size:13.5px;line-height:1.4;padding:8px 10px;border-radius:10px;margin-bottom:6px}
+.chip.p{background:color-mix(in srgb,var(--pos) 13%,var(--bg))}
+.chip.n{background:color-mix(in srgb,var(--neg) 13%,var(--bg))}
+.chip.ind{border:1.5px dashed currentColor;border-color:color-mix(in srgb,var(--ink) 35%,transparent)}
+.chip em{font-style:normal;font-size:11.5px;font-weight:600;color:var(--mute);display:block}
+.plan{list-style:none;padding:0!important;margin:0}
+.plan li{display:grid;grid-template-columns:118px minmax(0,1fr);gap:14px;padding:12px 0;border-bottom:1px solid var(--line);margin:0}
+.plan li:last-child{border:0}
+.plan b{font-family:Sora,sans-serif;font-size:14px;white-space:nowrap;color:var(--actk)}
+.reco{border-left:4px solid var(--act);padding:4px 0 4px 18px;font-size:17px;max-width:75ch}
+.sh{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:18px;align-items:start}
+.shl{list-style:none;padding:0!important;margin:0;font-size:14px}
+.shl li{display:grid;grid-template-columns:26px minmax(0,1fr);gap:8px;margin:0 0 10px}
+.shl li b{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:11.5px;color:#fff}
+@media(max-width:620px){.sh{grid-template-columns:1fr}.plan li{grid-template-columns:1fr;gap:2px}.wrow{grid-template-columns:minmax(0,1fr) 80px 24px}.cq td.on{width:auto}}
+@media print{.top,.rail,.composer,.tabs,.rhead .ra,.wait,footer,#v-accueil{display:none!important}.pane{display:block!important;page-break-inside:avoid}.shell{display:block}}
+</style>
+</main>
+</div>
+
+<style>
+footer{border-top:1px solid var(--line);padding:22px max(4vw,16px) calc(22px + env(safe-area-inset-bottom));text-align:center;font-size:13.5px;color:var(--mute)}
+@media(max-width:760px){footer{padding-bottom:96px}}
+.sheet{position:fixed;inset:0;background:rgba(10,12,18,.55);display:none;align-items:center;justify-content:center;z-index:60;padding:16px}
+.sheet.on{display:flex}
+.sheet .box{background:var(--bg);border-radius:22px;max-width:480px;width:100%;padding:26px}
+.sheet h3{font-size:21px;margin-bottom:10px}
+.sheet p{color:var(--mute);margin:0 0 10px}
+.toast{position:fixed;left:50%;bottom:100px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;font-size:14px;z-index:70;opacity:0;pointer-events:none;transition:opacity .25s}
+.toast.on{opacity:1}
+</style>
+<footer>Développé par STRATEGEO 2026</footer>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="shT"><div class="box"><h3 id="shT"></h3><div id="shB"></div><button class="btn" id="shC" style="margin-top:12px;width:100%">Fermer</button></div></div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+const COL=['#3d5afe','#10b3a3','#ff6b4a','#a259ff','#f2b51d'];
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num=(v,d=0)=>{const n=Number(v);return Number.isFinite(n)?n:d};
+const store={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}}};
+const inClaude=!!(window.claude&&typeof window.claude.use==='function');
+const useCap=n=>inClaude?window.claude.use(n).catch(()=>null):Promise.resolve(null);
+const sampleP=useCap('sample'),downloadsP=useCap('downloads');
+let toastT;
+function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),2600)}
+function sheet(title,html){$('#shT').textContent=title;$('#shB').innerHTML=html;$('#sheet').classList.add('on');$('#shC').focus()}
+$('#shC').onclick=()=>$('#sheet').classList.remove('on');
+$('#sheet').onclick=e=>{if(e.target.id==='sheet')$('#sheet').classList.remove('on')};
+
+/* ---------- Exemple de dossier ---------- */
+const SAMPLE={id:'exemple',sample:true,date:'2026-12-11',question:"Notre cabinet de conseil basé à Abidjan envisage d'ouvrir un bureau à Dakar en 2027 pour couvrir la zone UEMOA. Budget mobilisable : 180 millions FCFA sur deux ans. Trois clients sénégalais actifs, une équipe de 14 personnes.",
+data:{titre:"Implantation à Dakar ou consolidation à Abidjan",reformulation:"Faut-il ouvrir un bureau en propre à Dakar dès 2027, ou servir le Sénégal depuis Abidjan, voire passer par un partenaire local, sans fragiliser la trésorerie du cabinet ?",
+faisabilite:{score:66,verdict:"Faisable sous conditions",commentaire:"Le budget couvre une implantation légère mais pas un bureau complet avec recrutements seniors. Le point dur est la capacité de l'équipe dirigeante à piloter deux sites."},
+contexte:{enjeux:["Capter la croissance de la demande de conseil au Sénégal et dans l'UEMOA","Préserver la qualité de service auprès des clients ivoiriens","Tenir la trésorerie sur 24 mois"],contraintes:["Budget plafonné à 180 millions FCFA","Équipe de direction de trois personnes","Fiscalité et droit social sénégalais à maîtriser"],hypotheses:["Les trois clients sénégalais renouvellent leurs missions en 2027 (à vérifier)","Le coût d'un bureau à Dakar est proche de celui d'Abidjan (à vérifier)"],parties_prenantes:[{nom:"Associés",position:2,influence:5},{nom:"Banque partenaire",position:0,influence:4},{nom:"Clients sénégalais",position:2,influence:3},{nom:"Équipe d'Abidjan",position:-1,influence:3},{nom:"Cabinets locaux concurrents",position:-2,influence:2}],angles_morts:["Aucune donnée sur le taux de conversion des prospects sénégalais","Risque de dispersion du dirigeant non chiffré","Effet d'image d'un échec d'implantation sous-estimé"]},
+criteres:[{nom:"Accès au marché",poids:5,justification:"Raison d'être du projet"},{nom:"Coût et trésorerie",poids:4,justification:"Budget contraint"},{nom:"Risque d'exécution",poids:4,justification:"Équipe dirigeante réduite"},{nom:"Maîtrise de la qualité",poids:3,justification:"Réputation du cabinet"},{nom:"Délai de mise en œuvre",poids:2,justification:"Fenêtre commerciale 2027"},{nom:"Image et positionnement",poids:3,justification:"Crédibilité régionale"}],
+options:[
+{id:"A",nom:"Bureau en propre à Dakar",description:"Ouverture d'un bureau avec un directeur local et deux consultants.",scores:[9,3,4,8,3,8],avantages:["Présence physique appréciée des clients publics","Contrôle total de la marque et des méthodes","Signal fort de positionnement régional"],inconvenients:["Consomme l'essentiel du budget en 18 mois","Recrutement d'un directeur local long et incertain","Charge de pilotage lourde pour la direction"],risques:[{libelle:"Recrutement raté du directeur local",probabilite:3,impact:5},{libelle:"Chiffre d'affaires inférieur aux prévisions",probabilite:3,impact:4}],cout:"150 à 180 M FCFA sur 2 ans",delai:"9 à 12 mois"},
+{id:"B",nom:"Renforcer Abidjan, missions au Sénégal",description:"Recruter deux consultants à Abidjan et couvrir Dakar par missions régulières.",scores:[5,8,8,9,9,5],avantages:["Investissement réduit et réversible","Qualité tenue par l'équipe existante","Démarrage immédiat"],inconvenients:["Présence intermittente, moins appréciée des donneurs d'ordre publics","Coûts de déplacement récurrents","Plafond de croissance au Sénégal"],risques:[{libelle:"Perte d'un appel d'offres faute d'ancrage local",probabilite:3,impact:3},{libelle:"Fatigue des équipes en déplacement",probabilite:2,impact:2}],cout:"60 à 80 M FCFA sur 2 ans",delai:"1 à 3 mois"},
+{id:"C",nom:"Partenariat avec un cabinet sénégalais",description:"Accord de co-traitance avec un cabinet local, sans structure propre.",scores:[7,7,6,5,7,6],avantages:["Ancrage local immédiat","Partage des coûts commerciaux","Test du marché avant engagement lourd"],inconvenients:["Dépendance à un partenaire","Contrôle partiel de la qualité","Partage de la marge"],risques:[{libelle:"Captation de clients par le partenaire",probabilite:3,impact:4},{libelle:"Désaccord sur la répartition des missions",probabilite:2,impact:3}],cout:"30 à 50 M FCFA sur 2 ans",delai:"3 à 6 mois"}],
+consequences:[
+{option:"A",directes:[{texte:"Trésorerie tendue dès le deuxième semestre",horizon:"court",effet:"negatif"},{texte:"Accès aux appels d'offres réservés aux structures locales",horizon:"moyen",effet:"positif"}],indirectes:[{texte:"Recul possible de la qualité à Abidjan par manque de disponibilité de la direction",horizon:"moyen",effet:"negatif"},{texte:"Base pour couvrir le Mali et la Guinée",horizon:"long",effet:"positif"}]},
+{option:"B",directes:[{texte:"Hausse rapide de la capacité de production",horizon:"court",effet:"positif"},{texte:"Coûts de mission en hausse de 20 à 30 %",horizon:"moyen",effet:"negatif"}],indirectes:[{texte:"Un concurrent local prend la place sur les marchés publics sénégalais",horizon:"long",effet:"negatif"},{texte:"Équipe d'Abidjan renforcée et fidélisée",horizon:"moyen",effet:"positif"}]},
+{option:"C",directes:[{texte:"Premières missions conjointes dès le premier semestre",horizon:"court",effet:"positif"},{texte:"Marge réduite sur les missions sénégalaises",horizon:"moyen",effet:"negatif"}],indirectes:[{texte:"Connaissance fine du marché avant un éventuel bureau en propre",horizon:"long",effet:"positif"},{texte:"Confusion possible des marques auprès des clients",horizon:"moyen",effet:"negatif"}]}],
+recommandation:{option:"B",confiance:68,synthese:"Renforcer Abidjan et servir le Sénégal par missions pendant douze mois, en signant en parallèle un accord de co-traitance ciblé. Le bureau en propre reste l'horizon, mais seulement une fois le carnet de commandes sénégalais démontré.",arguments:["Meilleur score pondéré, porté par le coût, le risque et la qualité","Décision réversible, ce qui compte avec une direction de trois personnes","Garde intact l'essentiel du budget pour une implantation en 2028"],conditions:["Deux recrutements seniors à Abidjan avant mars 2027","Au moins 60 millions FCFA de chiffre d'affaires sénégalais signé à fin 2027","Un accord de co-traitance avec clause de non-sollicitation des clients"],plan:[{etape:"Valider le budget et le calendrier en comité des associés",echeance:"Janvier 2027"},{etape:"Recruter deux consultants seniors à Abidjan",echeance:"Mars 2027"},{etape:"Signer un accord de co-traitance avec un cabinet sénégalais",echeance:"Juin 2027"},{etape:"Revue de décision sur l'ouverture d'un bureau",echeance:"Décembre 2027"}],indicateurs:["Chiffre d'affaires signé au Sénégal","Taux de renouvellement des clients sénégalais","Taux de marge des missions conjointes"],plan_b:"Si le chiffre d'affaires sénégalais dépasse l'objectif dès mi-2027, avancer l'ouverture d'un bureau léger avec le partenaire comme relais."}}};
+
+/* ---------- Données et état ---------- */
+let dossiers=store.get('sdi.dossiers',[]);
+if(!Array.isArray(dossiers))dossiers=[];
+const hideSample=()=>store.get('sdi.hideSample',false);
+const allDossiers=()=>hideSample()?dossiers:[...dossiers,SAMPLE];
+let current=store.get('sdi.current','exemple');
+
+/* ---------- Navigation ---------- */
+const VIEWS=['accueil','analyse','dossiers','reglages'];
+function show(){let v=location.hash.slice(1);if(!VIEWS.includes(v))v='accueil';
+ VIEWS.forEach(n=>$('#v-'+n).classList.toggle('on',n===v));
+ document.querySelectorAll('.rail button').forEach(b=>{if(b.dataset.go===v)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
+ if(v==='dossiers')renderList();if(v==='reglages')renderSettings();if(v==='analyse'&&!$('#result').innerHTML)openDossier(current,false);
+ window.scrollTo(0,0)}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b){e.preventDefault();if(location.hash==='#'+b.dataset.go)show();else location.hash=b.dataset.go}});
+window.addEventListener('hashchange',show);
+
+/* ---------- Réseau ---------- */
+function net(){const on=navigator.onLine;$('#net').classList.toggle('off',!on);$('#net span').textContent=on?'En ligne':'Hors ligne'}
+addEventListener('online',net);addEventListener('offline',net);
+
+/* ---------- Exemples de formulations ---------- */
+const CHIPS=[["Recrutement","Faut-il recruter un directeur général adjoint externe ou promouvoir notre directeur financier, sachant que le DG part à la retraite dans deux ans ?"],["Investissement","Devons-nous investir 1,2 milliard FCFA dans une nouvelle ligne de production ou sous-traiter une partie de la fabrication pendant trois ans ?"],["Organisation","Faut-il fusionner nos directions commerciale et marketing pour réduire les délais de décision ?"]];
+$('#chips').innerHTML=CHIPS.map((c,i)=>`<button data-c="${i}">${esc(c[0])}</button>`).join('');
+$('#chips').onclick=e=>{const b=e.target.closest('button');if(b){$('#q').value=CHIPS[b.dataset.c][1];$('#q').focus()}};
+$('#q').value=store.get('sdi.draft','');
+$('#q').addEventListener('input',()=>store.set('sdi.draft',$('#q').value));
+
+/* ---------- Appel IA ---------- */
+const SYS=`Tu es un conseiller stratégique senior qui assiste un dirigeant dans une décision. Tu écris en français, ton professionnel, sobre et direct. Interdits : tiret cadratin, formules creuses ("il est important de noter", "dans un monde en constante évolution", "véritable", "en conclusion"), emojis. Phrases courtes et concrètes. Tu donnes un avis franc, y compris défavorable. Tu distingues les faits des hypothèses : toute donnée que tu ne peux pas garantir est suivie de "(à vérifier)". Tu n'inventes ni chiffre précis, ni source, ni citation. Tu relèves les angles morts qu'un décideur exigeant soulèverait.`;
+const SCHEMA=`Réponds UNIQUEMENT par un objet JSON valide, sans texte autour, avec exactement cette structure :
+{"titre":"intitulé court de la décision (8 mots max)",
+"reformulation":"la question de décision reformulée en une phrase",
+"faisabilite":{"score":0-100,"verdict":"Faisable | Faisable sous conditions | Difficilement faisable | Non faisable en l'état","commentaire":"2 phrases"},
+"contexte":{"enjeux":["3 à 4"],"contraintes":["3 à 4"],"hypotheses":["2 à 4, hypothèses implicites à vérifier"],"parties_prenantes":[{"nom":"","position":-2 à 2 (opposé à favorable),"influence":1 à 5}],"angles_morts":["2 à 4"]},
+"criteres":[{"nom":"","poids":1 à 5,"justification":"courte"}],
+"options":[{"id":"A","nom":"","description":"1 phrase","scores":[une note entière de 0 à 10 par critère, dans l'ordre des critères],"avantages":["3"],"inconvenients":["3"],"risques":[{"libelle":"","probabilite":1 à 5,"impact":1 à 5}],"cout":"ordre de grandeur","delai":"ordre de grandeur"}],
+"consequences":[{"option":"A","directes":[{"texte":"","horizon":"court|moyen|long","effet":"positif|negatif"}],"indirectes":[{"texte":"","horizon":"court|moyen|long","effet":"positif|negatif"}]}],
+"recommandation":{"option":"id de l'option recommandée","confiance":0-100,"synthese":"3 phrases maximum","arguments":["3"],"conditions":["2 à 4 conditions de réussite"],"plan":[{"etape":"","echeance":""}],"indicateurs":["3"],"plan_b":"1 à 2 phrases"}}
+Règles : 3 options (4 au maximum), dont le statu quo ou une option de report si elle est pertinente. 5 à 7 critères. 2 à 3 risques par option. 2 conséquences directes et 2 indirectes par option. 3 à 5 étapes de plan. Les notes doivent être cohérentes avec les avantages et inconvénients.`;
+function parseJSON(t){if(t&&typeof t==='object')return t;t=String(t||'');const a=t.indexOf('{'),b=t.lastIndexOf('}');if(a<0||b<a)throw new Error('Réponse illisible');return JSON.parse(t.slice(a,b+1))}
+async function askAI(question){
+ const prompt=`${SYS}\n\nDécision soumise par le dirigeant :\n"""${question}"""\n\n${SCHEMA}`;
+ const sample=await Promise.race([sampleP,new Promise(r=>setTimeout(()=>r(null),inClaude?15000:0))]);
+ if(sample){
+  try{const r=await sample(prompt,{modelTier:'complex'});return parseJSON(r.text)}
+  catch(e){if(e&&e.code==='not_granted')throw new Error("L'accès à Claude a été refusé. Relancez l'analyse et acceptez la demande d'autorisation.");if(e&&e.code==='rate_limited')throw new Error("Trop de demandes en peu de temps. Patientez une minute avant de relancer.");throw e}
+ }
+ const key=store.get('sdi.key','');
+ if(!key)throw new Error("Aucun moteur d'analyse disponible. Ajoutez votre clé API Anthropic dans Réglages.");
+ const res=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify({model:store.get('sdi.model','claude-opus-5-5'),max_tokens:12000,system:SYS,messages:[{role:'user',content:`Décision soumise par le dirigeant :\n"""${question}"""\n\n${SCHEMA}`}]})});
+ if(!res.ok){let m='';try{m=(await res.json()).error?.message||''}catch(e){}throw new Error(res.status===401?'Clé API refusée. Vérifiez-la dans Réglages.':`Erreur du service d'analyse (${res.status}). ${m}`)}
+ const j=await res.json();return parseJSON((j.content||[]).map(c=>c.text||'').join(''));
+}
+function normalize(d){
+ d=d||{};d.criteres=(d.criteres||[]).slice(0,8);d.options=(d.options||[]).slice(0,4);
+ if(!d.options.length||!d.criteres.length)throw new Error("L'analyse reçue est incomplète. Relancez-la.");
+ d.options.forEach((o,i)=>{o.id=o.id||String.fromCharCode(65+i);o.scores=d.criteres.map((c,k)=>Math.max(0,Math.min(10,num((o.scores||[])[k],5))))});
+ d.contexte=d.contexte||{};d.recommandation=d.recommandation||{};d.faisabilite=d.faisabilite||{};d.consequences=d.consequences||[];
+ return d}
+
+let timer;
+const btn=$('#go');
+btn.onclick=async()=>{
+ const q=$('#q').value.trim();const err=$('#err');err.style.display='none';
+ if(q.length<25){err.textContent="Décrivez la décision en quelques phrases, avec son contexte, pour obtenir une analyse utile.";err.style.display='block';return}
+ if(!navigator.onLine){err.textContent="L'analyse demande une connexion. Vos dossiers enregistrés restent consultables dans l'onglet Dossiers.";err.style.display='block';return}
+ btn.disabled=true;$('#result').innerHTML='';$('#wait').classList.add('on');
+ const t0=Date.now(),lis=[...document.querySelectorAll('#stages li')];
+ timer=setInterval(()=>{const s=Math.round((Date.now()-t0)/1000);$('#elapsed').textContent=s+' s';lis.forEach((l,i)=>l.classList.toggle('cur',i===Math.min(lis.length-1,Math.floor(s/12))))},500);
+ try{
+  const data=normalize(await askAI(q));
+  const doc={id:'d'+Date.now(),date:new Date().toLocaleDateString('fr-FR'),question:q,data};
+  dossiers.unshift(doc);dossiers=dossiers.slice(0,40);
+  if(!store.set('sdi.dossiers',dossiers))toast("Dossier affiché mais non enregistré sur cet appareil");
+  store.set('sdi.draft','');$('#q').value='';
+  openDossier(doc.id,true);
+ }catch(e){err.textContent=(e&&e.message)?e.message:"L'analyse n'a pas abouti. Relancez-la.";err.style.display='block'}
+ finally{clearInterval(timer);$('#wait').classList.remove('on');btn.disabled=false}
+};
+
+/* ---------- Calculs ---------- */
+function weighted(d){const W=d.criteres.reduce((s,c)=>s+Math.max(1,num(c.poids,1)),0)||1;
+ return d.options.map((o,i)=>({o,i,v:Math.round(o.scores.reduce((s,x,k)=>s+x*Math.max(1,num(d.criteres[k].poids,1)),0)/(W*10)*100)}))}
+const colOf=(d,id)=>{const i=d.options.findIndex(o=>o.id===id);return COL[(i<0?0:i)%COL.length]};
+const nameOf=(d,id)=>{const o=d.options.find(o=>o.id===id);return o?o.nom:id};
+
+/* ---------- Rendu du dossier ---------- */
+function openDossier(id,scroll){
+ const doc=allDossiers().find(x=>x.id===id)||allDossiers()[0];
+ if(!doc){$('#result').innerHTML='';return}
+ current=doc.id;store.set('sdi.current',current);
+ const d=doc.data,R=d.recommandation,F=d.faisabilite,C=d.contexte;
+ const ws=weighted(d),max=Math.max(...ws.map(w=>w.v),1);
+ const recI=Math.max(0,d.options.findIndex(o=>o.id===R.option));
+ const fs=num(F.score,50),fcol=fs>=70?'var(--pos)':fs>=45?'#f2b51d':'var(--neg)';
+ const li=a=>(a||[]).map(x=>`<li>${esc(x)}</li>`).join('');
+ const legend=`<div class="legend">${d.options.map((o,i)=>`<span><i style="background:${COL[i]}"></i>${esc(o.id)} · ${esc(o.nom)}</span>`).join('')}</div>`;
+ const H=d.criteres.map(c=>`<th>${esc(c.nom)}</th>`).join('');
+ const sh=(C.parties_prenantes||[]).slice(0,10);
+ $('#result').innerHTML=`
+ <div class="rhead"><h2>${esc(d.titre||'Analyse de décision')}</h2>
+  <div class="ra"><button id="cp">Copier la synthèse</button>${inClaude?'':'<button id="pr">Imprimer ou PDF</button>'}</div></div>
+ <p class="reform">${esc(d.reformulation||doc.question)}</p>
+ ${doc.sample?'<p class="small" style="margin-top:6px">Exemple fictif fourni pour la démonstration. Formulez votre propre décision ci-dessus.</p>':`<p class="small" style="margin-top:6px">Analyse du ${esc(doc.date)}</p>`}
+ <div class="feas"><span class="pill" style="background:color-mix(in srgb,${fcol} 16%,var(--bg))">Faisabilité ${fs}/100 · ${esc(F.verdict||'')}</span><span class="small">${esc(F.commentaire||'')}</span></div>
+ <div class="verdict">
+  <div class="vmain"><div class="fig" id="gauge"><svg></svg></div><div><span class="k">Option recommandée</span><h3>${esc(R.option||'')} · ${esc(nameOf(d,R.option))}</h3><p>${esc(R.synthese||'')}</p></div></div>
+  <div class="card"><h4>Score pondéré par option, sur 100</h4><div class="rank">${ws.slice().sort((a,b)=>b.v-a.v).map(w=>`<div class="row"><div class="nm"><i style="background:${COL[w.i]}"></i>${esc(w.o.id)} · ${esc(w.o.nom)}${w.i===recI?' <span class="tag">recommandée</span>':''}</div><div class="tr"><b data-w="${w.v/max*100}" style="width:0;background:${COL[w.i]}"></b></div><div class="v">${w.v}</div></div>`).join('')}</div>
+  <p class="small" style="margin:14px 0 0">Moyenne des notes de 0 à 10, pondérée par le poids de chaque critère.</p></div>
+ </div>
+ <div class="tabs" role="tablist">${['Contexte','Options et critères','Avantages et inconvénients','Conséquences et risques','Recommandation'].map((t,i)=>`<button role="tab" data-t="${i}" aria-selected="${i===0}">${t}</button>`).join('')}</div>
+
+ <div class="pane on" data-p="0">
+  <div class="g2">
+   <div class="card"><h4>Enjeux</h4><ul>${li(C.enjeux)}</ul></div>
+   <div class="card"><h4>Contraintes</h4><ul>${li(C.contraintes)}</ul></div>
+  </div>
+  <div class="card" style="margin-top:18px"><h4>Carte des parties prenantes</h4>
+   <div class="sh"><div class="fig" id="stake" style="height:300px"><svg></svg></div>
+   <ol class="shl">${sh.map((p,i)=>`<li><b style="background:${num(p.position)>0?'var(--pos)':num(p.position)<0?'var(--neg)':'#8a90a2'}">${i+1}</b><span>${esc(p.nom)} <span class="small">influence ${num(p.influence,1)}/5</span></span></li>`).join('')}</ol></div></div>
+  <div class="g2" style="margin-top:18px">
+   <div class="card"><h4>Hypothèses à vérifier</h4><ul>${li(C.hypotheses)}</ul></div>
+   <div class="card"><h4>Angles morts</h4><ul>${li(C.angles_morts)}</ul></div>
+  </div>
+ </div>
+
+ <div class="pane" data-p="1">
+  <div class="g2">
+   <div class="card"><h4>Profil des options sur les critères</h4><div class="fig" id="radar" style="height:360px"><svg></svg></div>${legend}</div>
+   <div class="card"><h4>Critères et pondération</h4>${d.criteres.map(c=>`<div class="wrow"><div>${esc(c.nom)}<small>${esc(c.justification||'')}</small></div><div class="tr"><b style="width:${num(c.poids,1)*20}%"></b></div><b>${num(c.poids,1)}</b></div>`).join('')}</div>
+  </div>
+  <div class="card" style="margin-top:18px"><h4>Notes par critère, de 0 à 10</h4><div class="scroll"><table class="heat"><thead><tr><th>Option</th>${H}</tr></thead><tbody>${d.options.map((o,i)=>`<tr><td class="c"><b style="color:${COL[i]}">${esc(o.id)}</b> ${esc(o.nom)}</td>${o.scores.map(s=>`<td style="background:color-mix(in srgb,${COL[i]} ${8+s*8}%,var(--bg));color:${s>=7?'#fff':'inherit'}">${s}</td>`).join('')}</tr>`).join('')}</tbody></table></div></div>
+ </div>
+
+ <div class="pane" data-p="2">
+  ${(()=>{const fw=d.options.map(o=>{let f=0,w=0;o.scores.forEach((s,k)=>{const p=Math.max(1,num(d.criteres[k].poids,1));if(s>5)f+=p*(s-5);if(s<5)w+=p*(5-s)});return {o,f,w}});const m=Math.max(1,...fw.map(x=>Math.max(x.f,x.w)));
+  return `<div class="card" style="margin-bottom:18px"><h4>Forces et faiblesses pondérées</h4><div class="dv">${fw.map(x=>`<div class="row"><div class="l"><b style="width:${x.w/m*100}%"></b></div><div class="c">${esc(x.o.id)} · ${x.w} / ${x.f}</div><div class="r"><b style="width:${x.f/m*100}%"></b></div></div>`).join('')}</div><div class="legend"><span><i style="background:var(--neg)"></i>Faiblesses : notes sous 5, multipliées par le poids du critère</span><span><i style="background:var(--pos)"></i>Forces : notes au-dessus de 5, même calcul</span></div></div>`})()}
+  <div class="ocols">${d.options.map((o,i)=>`<div class="ocol" style="border-top-color:${COL[i]}"><h4>${esc(o.id)} · ${esc(o.nom)}</h4><div class="meta">${esc(o.description||'')}<br>Coût : ${esc(o.cout||'non estimé')} · Délai : ${esc(o.delai||'non estimé')}</div><b style="font-size:14px">Avantages</b><ul class="pc p">${li(o.avantages)}</ul><b style="font-size:14px;display:block;margin-top:12px">Inconvénients</b><ul class="pc n">${li(o.inconvenients)}</ul></div>`).join('')}</div>
+ </div>
+
+ <div class="pane" data-p="3">
+  <div class="card"><h4>Conséquences dans le temps</h4><div class="scroll"><table class="cq"><thead><tr><th>Option</th><th>Court terme</th><th>Moyen terme</th><th>Long terme</th></tr></thead><tbody>${d.options.map((o,i)=>{const c=d.consequences.find(x=>x.option===o.id)||{};const all=[...(c.directes||[]).map(x=>({...x,ind:0})),...(c.indirectes||[]).map(x=>({...x,ind:1}))];return `<tr><td class="on" style="color:${COL[i]}">${esc(o.id)} · <span style="color:var(--ink)">${esc(o.nom)}</span></td>${['court','moyen','long'].map(h=>`<td>${all.filter(x=>String(x.horizon||'').toLowerCase().startsWith(h)).map(x=>`<span class="chip ${String(x.effet).startsWith('pos')?'p':'n'}${x.ind?' ind':''}"><em>${x.ind?'Indirecte':'Directe'}</em>${esc(x.texte)}</span>`).join('')}</td>`).join('')}</tr>`}).join('')}</tbody></table></div>
+  <div class="legend"><span><i style="background:color-mix(in srgb,var(--pos) 40%,var(--bg))"></i>Effet positif</span><span><i style="background:color-mix(in srgb,var(--neg) 40%,var(--bg))"></i>Effet négatif</span><span><i style="border:1.5px dashed var(--mute)"></i>Conséquence indirecte</span></div></div>
+  <div class="card" style="margin-top:18px"><h4>Matrice des risques</h4><div class="sh"><div class="fig" id="risk" style="height:320px"><svg></svg></div>
+  <ol class="shl">${d.options.flatMap((o,i)=>(o.risques||[]).map(r=>({r,i,o}))).map((x,k)=>`<li><b style="background:${COL[x.i]}">${k+1}</b><span>${esc(x.r.libelle)} <span class="small">${esc(x.o.id)}, probabilité ${num(x.r.probabilite,1)}/5, impact ${num(x.r.impact,1)}/5</span></span></li>`).join('')}</ol></div></div>
+ </div>
+
+ <div class="pane" data-p="4">
+  <p class="reco">${esc(R.synthese||'')}</p>
+  <div class="g2" style="margin-top:22px">
+   <div class="card"><h4>Pourquoi cette option</h4><ul>${li(R.arguments)}</ul></div>
+   <div class="card"><h4>Conditions de réussite</h4><ul>${li(R.conditions)}</ul></div>
+  </div>
+  <div class="card" style="margin-top:18px"><h4>Plan d'action</h4><ol class="plan">${(R.plan||[]).map(p=>`<li><b>${esc(p.echeance)}</b><span>${esc(p.etape)}</span></li>`).join('')}</ol></div>
+  <div class="g2" style="margin-top:18px">
+   <div class="card"><h4>Indicateurs de suivi</h4><ul>${li(R.indicateurs)}</ul></div>
+   <div class="card"><h4>Plan B</h4><p style="margin:0">${esc(R.plan_b||'')}</p></div>
+  </div>
+  <p class="small" style="margin-top:18px">Analyse d'aide à la décision. Les éléments marqués « à vérifier » doivent être confirmés avant tout usage officiel.</p>
+ </div>`;
+
+ requestAnimationFrame(()=>document.querySelectorAll('.rank b[data-w]').forEach(b=>b.style.width=b.dataset.w+'%'));
+ document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tabs button').forEach(x=>x.setAttribute('aria-selected',x===b));document.querySelectorAll('.pane').forEach(p=>p.classList.toggle('on',p.dataset.p===b.dataset.t));drawAll(d);const tb=$('.tabs');if(tb.getBoundingClientRect().top<70)tb.scrollIntoView({block:'start'})});
+ $('#cp').onclick=()=>copySummary(d);
+ const pr=$('#pr');if(pr)pr.onclick=()=>{document.querySelectorAll('.pane').forEach(p=>p.classList.add('on'));drawAll(d);setTimeout(()=>{try{window.print()}catch(e){}},200)};
+ drawAll(d);
+ if(scroll)$('.rhead').scrollIntoView({behavior:'smooth',block:'start'});
+}
+
+/* ---------- Graphiques SVG ---------- */
+const ros=[];
+function chart(id,fn){const el=document.getElementById(id);if(!el)return;const s=el.querySelector('svg');const draw=()=>{const W=el.clientWidth,H=el.clientHeight;if(!W||!H)return;s.setAttribute('viewBox',`0 0 ${W} ${H}`);s.innerHTML=fn(W,H)};draw();const ro=new ResizeObserver(draw);ro.observe(el);ros.push(ro)}
+function drawAll(d){
+ while(ros.length)ros.pop().disconnect();
+ const R=d.recommandation,conf=Math.max(0,Math.min(100,num(R.confiance,50)));
+ chart('gauge',(W,H)=>{const cx=W/2,cy=H-18,r=Math.min(W/2-12,H-30),a=Math.PI*(1-conf/100),x=cx+r*Math.cos(a),y=cy-r*Math.sin(a);
+  return `<path d="M${cx-r} ${cy}A${r} ${r} 0 0 1 ${cx+r} ${cy}" fill="none" stroke="#2a2b30" stroke-width="13" stroke-linecap="round"/>
+  <path d="M${cx-r} ${cy}A${r} ${r} 0 0 1 ${x.toFixed(1)} ${y.toFixed(1)}" fill="none" stroke="${colOf(d,R.option)}" stroke-width="13" stroke-linecap="round"/>
+  <text x="${cx}" y="${cy-14}" text-anchor="middle" font-family="Sora" font-weight="700" font-size="30" fill="#fff">${conf}</text>
+  <text x="${cx}" y="${cy+6}" text-anchor="middle" font-size="12" fill="#a9a597">indice de confiance</text>`});
+ chart('radar',(W,H)=>{const n=d.criteres.length,cx=W/2,cy=H/2,r=Math.min(W,H)/2-(W<420?44:70);const pt=(i,v)=>{const a=-Math.PI/2+i*2*Math.PI/n;return [cx+r*v*Math.cos(a),cy+r*v*Math.sin(a)]};
+  let g='';[.25,.5,.75,1].forEach(l=>{g+=`<polygon points="${d.criteres.map((c,i)=>pt(i,l).join(',')).join(' ')}" fill="none" stroke="currentColor" stroke-opacity=".13"/>`});
+  d.criteres.forEach((c,i)=>{const [x,y]=pt(i,1),[lx,ly]=pt(i,1.13);const lab=W<420?String(c.nom).slice(0,12)+(String(c.nom).length>12?'.':''):c.nom;g+=`<line x1="${cx}" y1="${cy}" x2="${x}" y2="${y}" stroke="currentColor" stroke-opacity=".13"/><text x="${lx}" y="${ly}" font-size="12" fill="currentColor" fill-opacity=".75" text-anchor="${Math.abs(lx-cx)<8?'middle':lx>cx?'start':'end'}" dominant-baseline="middle">${esc(lab)}</text>`});
+  d.options.forEach((o,k)=>{g+=`<polygon points="${o.scores.map((s,i)=>pt(i,s/10).join(',')).join(' ')}" fill="${COL[k]}" fill-opacity=".16" stroke="${COL[k]}" stroke-width="2.2"/>`});
+  return `<g style="color:var(--ink)">${g}</g>`});
+ chart('stake',(W,H)=>{const P=(d.contexte.parties_prenantes||[]).slice(0,10),l=40,b=36,t=14,rr=14;const X=v=>l+(num(v)+2)/4*(W-l-rr-6),Y=v=>t+(1-(num(v,1)-1)/4)*(H-t-b);
+  let g=`<rect x="${l}" y="${t}" width="${W-l-rr-6}" height="${H-t-b}" fill="currentColor" fill-opacity=".035" rx="10"/><line x1="${X(0)}" y1="${t}" x2="${X(0)}" y2="${H-b}" stroke="currentColor" stroke-opacity=".2" stroke-dasharray="4 4"/>
+  <text x="${l}" y="${H-12}" font-size="12" fill="currentColor" fill-opacity=".65">Opposé</text><text x="${W-rr}" y="${H-12}" font-size="12" text-anchor="end" fill="currentColor" fill-opacity=".65">Favorable</text>
+  <text transform="translate(14 ${(H-b+t)/2}) rotate(-90)" font-size="12" text-anchor="middle" fill="currentColor" fill-opacity=".65">Influence</text>`;
+  const seen={};P.forEach((p,i)=>{let x=X(p.position),y=Y(p.influence);const k=Math.round(x)+'_'+Math.round(y);seen[k]=(seen[k]||0)+1;x+=(seen[k]-1)*24;const c=num(p.position)>0?'#0fa98f':num(p.position)<0?'#ef5b3d':'#8a90a2';g+=`<circle cx="${x}" cy="${y}" r="${rr}" fill="${c}"/><text x="${x}" y="${y+4}" font-size="12" font-weight="700" text-anchor="middle" fill="#fff">${i+1}</text>`});
+  return `<g style="color:var(--ink)">${g}</g>`});
+ chart('risk',(W,H)=>{const l=40,b=36,t=10,g0=W-l-8,h0=H-t-b,cw=g0/5,ch=h0/5;let g='';
+  for(let p=1;p<=5;p++)for(let m=1;m<=5;m++){const s=p*m,c=s>=15?'#ef5b3d':s>=8?'#f2b51d':'#0fa98f';g+=`<rect x="${l+(p-1)*cw+1}" y="${t+(5-m)*ch+1}" width="${cw-2}" height="${ch-2}" rx="6" fill="${c}" fill-opacity="${.10+s/25*.25}"/>`}
+  g+=`<text x="${l+g0/2}" y="${H-10}" font-size="12" text-anchor="middle" fill="currentColor" fill-opacity=".65">Probabilité</text><text transform="translate(14 ${t+h0/2}) rotate(-90)" font-size="12" text-anchor="middle" fill="currentColor" fill-opacity=".65">Impact</text>`;
+  const seen={},OFF=[[0,0],[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[1,1]];d.options.flatMap((o,i)=>(o.risques||[]).map(r=>({r,i}))).forEach((x,k)=>{const p=Math.max(1,Math.min(5,Math.round(num(x.r.probabilite,1)))),m=Math.max(1,Math.min(5,Math.round(num(x.r.impact,1))));const key=p+'_'+m;const n=seen[key]=(seen[key]||0)+1;const o=OFF[(n-1)%OFF.length],dx=Math.min(22,cw/3.2),dy=Math.min(20,ch/3.2);const cx=l+(p-.5)*cw+o[0]*dx,cy=t+(5.5-m)*ch+o[1]*dy;g+=`<circle cx="${cx}" cy="${cy}" r="11" fill="${COL[x.i]}" stroke="var(--bg)" stroke-width="2"/><text x="${cx}" y="${cy+4}" font-size="11" font-weight="700" text-anchor="middle" fill="#fff">${k+1}</text>`});
+  return `<g style="color:var(--ink)">${g}</g>`});
+}
+
+/* ---------- Copier ---------- */
+function copySummary(d){const R=d.recommandation;const ws=weighted(d).sort((a,b)=>b.v-a.v);
+ const t=[`${d.titre||'Analyse de décision'}`,'',d.reformulation||'','',`Option recommandée : ${R.option} · ${nameOf(d,R.option)} (confiance ${num(R.confiance)}/100)`,R.synthese||'','','Scores pondérés :',...ws.map(w=>`  ${w.o.id} · ${w.o.nom} : ${w.v}/100`),'','Conditions de réussite :',...(R.conditions||[]).map(x=>'  - '+x),'','Plan d\'action :',...(R.plan||[]).map(p=>`  ${p.echeance} : ${p.etape}`),'','Plan B : '+(R.plan_b||''),'','STRATEGEO Decision Intelligence'].join('\n');
+ if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(()=>toast('Synthèse copiée'),()=>toast('Copie refusée par le navigateur'));else toast('Copie indisponible sur ce navigateur')}
+
+/* ---------- Liste des dossiers ---------- */
+function renderList(){const L=allDossiers();
+ $('#dlist').innerHTML=L.length?L.map(x=>`<div class="ditem"><div><h3>${esc(x.data.titre||'Analyse')}</h3><p>${x.sample?'Exemple fictif':'Analyse du '+esc(x.date)} · Recommandation : ${esc(x.data.recommandation?.option||'')} · ${esc(nameOf(x.data,x.data.recommandation?.option))}</p></div><div class="a"><button data-open="${esc(x.id)}">Ouvrir</button><button class="del" data-del="${esc(x.id)}" aria-label="Supprimer">Supprimer</button></div></div>`).join(''):'<div class="empty">Aucun dossier pour le moment. Lancez une première analyse depuis l\'onglet Analyse.</div>'}
+$('#dlist').onclick=e=>{const o=e.target.closest('[data-open]'),dl=e.target.closest('[data-del]');
+ if(o){current=o.dataset.open;store.set('sdi.current',current);$('#result').innerHTML='';location.hash='analyse'}
+ if(dl){const id=dl.dataset.del;if(id==='exemple')store.set('sdi.hideSample',true);else{dossiers=dossiers.filter(x=>x.id!==id);store.set('sdi.dossiers',dossiers)}if(current===id){$('#result').innerHTML='';current=(allDossiers()[0]||{}).id}renderList();toast('Dossier supprimé')}};
+
+/* ---------- Réglages ---------- */
+function renderSettings(){
+ $('#key').value=store.get('sdi.key','');$('#model').value=store.get('sdi.model','claude-opus-5-5');
+ sampleP.then(s=>{if(s){$('#engname').textContent='Moteur d\'analyse : Claude, intégré';$('#engdesc').textContent='Aucun réglage nécessaire dans cet environnement.';$('#keycard').style.display='none';$('#engdot').style.background='var(--pos)'}else{const k=store.get('sdi.key','');$('#engname').textContent=k?'Moteur d\'analyse : API Anthropic':'Moteur d\'analyse non configuré';$('#engdesc').textContent=k?'Clé enregistrée sur cet appareil.':'Ajoutez une clé API pour lancer des analyses.';$('#engdot').style.background=k?'var(--pos)':'var(--neg)';$('#keycard').style.display=''}});
+ if(!inClaude){$('#engname').textContent=store.get('sdi.key','')?'Moteur d\'analyse : API Anthropic':'Moteur d\'analyse non configuré'}}
+$('#savekey').onclick=()=>{store.set('sdi.key',$('#key').value.trim());store.set('sdi.model',$('#model').value);$('#keymsg').textContent='Réglages enregistrés sur cet appareil.';renderSettings()};
+$('#delkey').onclick=()=>{store.set('sdi.key','');$('#key').value='';$('#keymsg').textContent='Clé retirée.';renderSettings()};
+let clearArm=0;$('#clearall').onclick=e=>{if(Date.now()-clearArm>4000){clearArm=Date.now();e.target.textContent='Confirmer l\'effacement';return}dossiers=[];store.set('sdi.dossiers',[]);$('#result').innerHTML='';current='exemple';store.set('sdi.hideSample',false);e.target.textContent='Effacer tous les dossiers';toast('Tous les dossiers ont été effacés')};
+
+/* ---------- Installation / téléchargement ---------- */
+let deferred=null;
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e});
+addEventListener('appinstalled',()=>{deferred=null;toast('Application installée')});
+const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+const isIOS=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+async function download(){
+ if(standalone()){sheet('Application déjà installée','<p>Vous utilisez déjà l\'application installée sur cet appareil.</p>');return}
+ if(deferred){deferred.prompt();try{await deferred.userChoice}catch(e){}deferred=null;return}
+ const dl=await Promise.race([downloadsP,new Promise(r=>setTimeout(()=>r(null),inClaude?4000:0))]);
+ if(dl){try{toast('Préparation du paquet...');const blob=await buildZip();await dl.save({filename:'STRATEGEO-Decision-Intelligence.zip',data:blob});
+  sheet('Paquet téléchargé','<p>Le fichier contient l\'application complète, prête à être mise en ligne (GitHub Pages ou tout hébergement web).</p><p>Une fois en ligne, ouvrez l\'adresse dans Chrome, Edge ou Safari et utilisez à nouveau ce bouton pour l\'installer sur l\'ordinateur ou le téléphone.</p>');return}catch(e){if(e&&e.code)return}}
+ if(isIOS){sheet('Installer sur iPhone ou iPad','<p>Dans Safari, touchez le bouton Partager, puis « Sur l\'écran d\'accueil ». L\'icône STRATEGEO apparaîtra parmi vos applications.</p>');return}
+ sheet('Installer l\'application','<p>Sur ordinateur, ouvrez cette page dans Chrome ou Edge et cliquez sur l\'icône d\'installation à droite de la barre d\'adresse.</p><p>Sur Android, ouvrez le menu ⋮ de Chrome puis « Installer l\'application ».</p>')}
+$('#dl1').onclick=download;
+const PKG=['index.html','manifest.webmanifest','sw.js','logo.png','icons/icon-192.png','icons/icon-512.png','icons/maskable-512.png','icons/apple-touch-icon.png'];
+function loadZipLib(){return window.JSZip?Promise.resolve(window.JSZip):new Promise((ok,ko)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';s.onload=()=>ok(window.JSZip);s.onerror=ko;document.head.appendChild(s)})}
+async function buildZip(){const Z=await loadZipLib(),z=new Z();for(const f of PKG){const r=await fetch(f);if(!r.ok)throw new Error('Fichier manquant : '+f);z.file(f,await r.blob())}
+ z.file('.nojekyll','');z.file('README.txt',"STRATEGEO Decision Intelligence\n\nMise en ligne : déposer ce dossier dans un dépôt GitHub, activer GitHub Pages (branche main, racine), ouvrir l'adresse publiée puis utiliser le bouton Télécharger l'application.\nHors de Claude, l'analyse utilise une clé API Anthropic saisie dans Réglages.\n\nDéveloppé par STRATEGEO 2026\n");
+ return z.generateAsync({type:'blob'})}
+
+/* ---------- Hors ligne ---------- */
+if('serviceWorker' in navigator&&!inClaude&&location.protocol.startsWith('http')){try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}}
+
+net();show();
+}
+</script>
+</body>
+</html>
